@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>동작 분류 결과 탐색기</title>
+<meta name="claude:search" content="스쿼트, 런지, 점핑잭을 3D 관절 좌표로 분류한 모델의 결과를 눌러 가며 보는 탐색 페이지. 영상과 모델을 고르면 3D 뼈대가 재생되고, 30프레임 창마다 예측과 확률, 무릎 각도 그래프가 나온다. 오답 창 목록과 혼동 행렬을 눌러 틀린 순간으로 바로 이동한다. 기말 프로젝트 데모 대시보드.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e7eaf0);--mute:light-dark(#5b6472,#9aa3b2);--line:light-dark(#e3e6ec,#262b35);--soft:light-dark(#f4f6f9,#171b22);--pr:light-dark(#0b4f8a,#6fa8dc);--bad:light-dark(#c1121f,#ff6b6b);--sq:light-dark(#0b4f8a,#6fa8dc);--lu:light-dark(#1f8a7a,#4fc3b0);--jj:light-dark(#d08a1e,#f0b44c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Literata,"Noto Sans KR",serif;font-weight:600;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+small,.mute{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);padding:22px 0 18px}
+header h1{font-size:clamp(28px,4vw,44px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+.models{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.models button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 14px;min-height:44px;text-align:left}
+.models button b{display:block;font-size:15px}
+.models button span{font-size:13px;color:var(--mute)}
+.models button[aria-pressed=true]{border-color:var(--pr);background:var(--soft);box-shadow:inset 0 0 0 1px var(--pr)}
+</style>
+<header>
+  <div class="wrap">
+    <h1>스쿼트를 런지로 보는 순간은 언제인가</h1>
+    <p>3D 관절 좌표(MediaPipe)로 스쿼트 · 런지 · 점핑잭을 나누는 모델의 결과를, 영상과 30프레임 창 단위로 눌러 가며 봅니다. 영상 대신 모델이 실제로 받은 입력인 3D 뼈대를 보여 줍니다.</p>
+    <div class="models" id="models"></div>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;gap:20px;padding:20px 0}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+.list h2,.side h2{font-size:18px;margin-bottom:8px}
+.list .grp{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.vid{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:none;border-radius:8px;padding:8px 10px;min-height:44px;text-align:left}
+.vid:hover{background:var(--soft)}
+.vid[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--pr)}
+.vid .n{font-size:14px;line-height:1.3}
+.vid .n small{display:block;font-size:12px}
+.badge{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.badge.ok{background:var(--soft);color:var(--mute)}
+.badge.bad{background:var(--bad);color:#fff}
+.stage{position:relative;background:var(--soft);border-radius:14px;overflow:hidden}
+#cv{display:block;width:100%;height:440px;touch-action:none;cursor:grab}
+.pred{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.pred .lab{font-family:Literata,serif;font-size:34px;font-weight:600;line-height:1}
+.pred .sub{font-size:13px;color:var(--mute);margin-top:4px}
+.tagok,.tagbad{font-size:14px;font-weight:700;color:#fff;border-radius:8px;padding:4px 10px}
+.tagok{background:#2e9b55}.tagbad{background:var(--bad)}
+.hint{position:absolute;bottom:10px;right:14px;font-size:12px;color:var(--mute)}
+.ctrl{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.ctrl button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;min-height:40px;padding:0 12px}
+.ctrl input[type=range]{flex:1;min-width:160px;accent-color:var(--pr)}
+.ctrl .t{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tl{display:flex;height:34px;margin-top:12px;border-radius:6px;overflow:hidden;gap:2px}
+.tl button{flex:1;border:0;padding:0;opacity:.85;position:relative}
+.tl button.bad{box-shadow:inset 0 0 0 3px var(--bad);opacity:1}
+.tl button.cur{opacity:1;outline:2px solid var(--ink);outline-offset:-2px}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#knee{display:block;width:100%;height:150px;margin-top:14px}
+.side .box{background:var(--soft);border-radius:14px;padding:16px;margin-bottom:14px}
+.bar{display:grid;grid-template-columns:84px minmax(0,1fr) 42px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar .tr{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .tr div{height:100%;border-radius:6px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+.facts{font-size:14px;margin:10px 0 0;padding:0;list-style:none}
+.facts li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 0}
+.why{font-size:14px;margin-top:10px;border-left:3px solid var(--bad);padding-left:10px}
+.why.okw{border-color:var(--line);color:var(--mute)}
+</style>
+<div class="wrap main">
+  <nav class="list" aria-label="영상 목록"><h2>영상</h2><div id="list"></div></nav>
+  <section>
+    <div class="stage">
+      <canvas id="cv" aria-label="3D 뼈대 재생 화면"></canvas>
+      <div class="pred"><div><div class="lab" id="plab"></div><div class="sub" id="psub"></div></div><span id="ptag"></span></div>
+      <div class="hint">끌어서 돌려 보기</div>
+    </div>
+    <div class="ctrl">
+      <button id="play" aria-label="재생">▶</button>
+      <button id="prevw" aria-label="이전 창">◀ 창</button>
+      <button id="nextw" aria-label="다음 창">창 ▶</button>
+      <input type="range" id="seek" min="0" value="0" aria-label="프레임">
+      <span class="t" id="time"></span>
+    </div>
+    <div class="tl" id="tl" aria-label="30프레임 창별 예측"></div>
+    <div class="legend" id="legend"></div>
+    <canvas id="knee" aria-label="좌우 무릎 각도"></canvas>
+    <div class="legend"><span><i style="background:var(--pr)"></i>왼 무릎</span><span><i style="background:var(--jj)"></i>오른 무릎</span><span>회색 띠 = 지금 보는 창 · 점선 = 90°</span></div>
+  </section>
+  <aside class="side">
+    <div class="box"><h2>이 창의 판단</h2><div id="bars"></div><ul class="facts" id="facts"></ul><div class="why" id="why"></div></div>
+  </aside>
+</div>
+
+<style>
+.lower{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;padding:10px 0 30px;border-top:1px solid var(--line)}
+@media(max-width:900px){.lower{grid-template-columns:minmax(0,1fr)}}
+.lower h2{font-size:24px;margin:18px 0 6px}
+.lower p{margin:0 0 10px;color:var(--mute);font-size:15px}
+.errs{display:grid;gap:8px}
+.err{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px}
+.err:hover{border-color:var(--bad)}
+.err b{font-size:14px}.err span{font-size:13px;color:var(--mute)}.err em{grid-column:1/-1;font-style:normal;font-size:13px}
+table.cm{border-collapse:separate;border-spacing:4px;font-size:14px}
+.cm th{font-weight:600;color:var(--mute);font-size:13px;padding:4px}
+.cm td button{width:76px;height:56px;border:0;border-radius:8px;font-size:18px;font-weight:700}
+.cm td button.off{box-shadow:inset 0 0 0 2px var(--bad)}
+.find{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;padding:6px 0 40px}
+.find div{border-top:3px solid var(--pr);padding-top:10px}
+.find b{font-size:28px;font-family:Literata,serif;display:block;line-height:1.1}
+.find p{margin:6px 0 0;font-size:15px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:16px 0 30px;font-size:13px;color:var(--mute)}
+</style>
+<div class="wrap lower">
+  <div>
+    <h2 id="errh">오답 모아 보기</h2>
+    <p>누르면 그 영상의 틀린 창으로 바로 이동합니다. 아래 설명은 그 창의 키포인트로 계산한 값입니다.</p>
+    <div class="errs" id="errs"></div>
+  </div>
+  <div>
+    <h2>혼동 행렬 <small id="cmsub" style="font-size:14px"></small></h2>
+    <p>칸을 누르면 그 칸에 해당하는 첫 창으로 이동합니다. 빨간 테두리는 오답 칸입니다.</p>
+    <div class="scroll"><table class="cm" id="cm"></table></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <h2 style="font-size:24px;margin:10px 0 12px">이 탐색기로 확인한 것</h2>
+  <div class="find">
+    <div><b>8 → 6 → 1</b><p>친구 테스트에서 틀린 창 수 (E0 → E3 → E4, 시드 0 모델). 모두 스쿼트를 런지로 본 경우입니다.</p></div>
+    <div><b>오답은 모두 서 있는 순간</b><p>틀린 스쿼트 창은 세 모델 모두 100% 무릎을 140° 아래로 굽히지 않은 창이었습니다. 이런 창은 스쿼트 창 66개 중 18개(27%)뿐입니다. 동작 사이의 정지 자세는 두 동작에 다 있어서 구분할 단서가 없습니다.</p></div>
+    <div><b>45°에서 흐려진다</b><p>45°에서는 두 다리가 카메라 깊이 방향으로 겹쳐, 대칭인 스쿼트도 좌우 무릎 각도가 다르게 측정됩니다. 무릎 그래프에서 두 선이 벌어지는 곳을 보세요.</p></div>
+    <div><b>순서보다 자세</b><p>창 안의 30프레임 순서를 섞어도 정확도가 거의 같았습니다 (CNN 97.2 → 97.6%). 모델은 한 프레임의 자세로 판단합니다.</p></div>
+    <div><b>사람이 병목</b><p>추가 영상의 P3는 점핑잭 착지 때 한쪽 무릎을 더 굽혀 런지처럼 보입니다. 처음 보는 사람에서 가장 많이 틀립니다.</p></div>
+  </div>
+</div>
+<footer><div class="wrap">이 페이지의 수치는 시드 0으로 학습한 모델 하나의 결과입니다. 보고서의 수치는 시드 5개의 평균이라 조금 다를 수 있습니다 (E3: 이 페이지 96.9%, 보고서 97.2%). 인공지능과머신러닝 기말 프로젝트 · 윤형주 · 코드: github.com/yoonU-0v0/ai_ml (FinalProject)</footer>
+
+<script src="data.js"></script>
+<script>
+{
+const D = window.DATA, C = D.classes, J = D.joints, idx = o => J.indexOf(o);
+const NAME = {jumping_jack:"점핑잭", lunge:"런지", squat:"스쿼트"};
+const MODELS = [
+  {k:"E0", t:"E0 · 베이스라인 MLP", s:"학습 영상 9개"},
+  {k:"E3", t:"E3 · 1D-CNN", s:"학습 9개 · 서술형 평가 시점"},
+  {k:"E4", t:"E4 · 최종 CNN", s:"학습 18개 (새 인물 2명 추가)"}];
+const probe = document.createElement("span"); probe.style.display = "none"; document.body.appendChild(probe);
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+const COL = () => ({squat:css("--sq"), lunge:css("--lu"), jumping_jack:css("--jj")});
+const EDGES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[27,31],[24,26],[26,28],[28,30],[30,32],[28,32]].map(([a,b])=>[idx(a),idx(b)]);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let model = "E4", vi = 0, frame = 0, playing = false, yaw = -0.5, last = 0;
+try { const s = JSON.parse(localStorage.getItem("har-view") || "{}"); if (s.model) model = s.model; } catch (e) {}
+
+const V = D.videos.map(v => ({...v, n: v.kp.length}));
+const argmax = a => a.indexOf(Math.max(...a));
+const win = (v, f) => Math.min(Math.floor(f / D.stride), v.probs[Object.keys(v.probs)[0]].length - 1);
+const avail = v => model in v.probs;
+const pretty = v => `${NAME[v.cls]} · ${v.view}`;
+function wrongs(v) { return avail(v) ? v.probs[model].map((p,k)=>[k,C[argmax(p)]]).filter(([k,c])=>c!==v.cls) : []; }
+
+function asymWin(v, k) {
+  const s = k * D.stride, e = Math.min(s + D.seq, v.n); let d = [], mn = 999;
+  for (let f = s; f < e; f++) { const L = v.knee[0][f], R = v.knee[1][f]; d.push(Math.abs(L - R)); mn = Math.min(mn, L, R); }
+  d.sort((a,b)=>a-b); return {asym: d[d.length>>1], minK: mn};
+}
+function armUp(v, k) {
+  const s = k * D.stride, e = Math.min(s + D.seq, v.n); let up = 0;
+  for (let f = s; f < e; f++) { const p = v.kp[f]; const wy = Math.max(p[idx(15)*3+1], p[idx(16)*3+1]), sy = Math.max(p[idx(11)*3+1], p[idx(12)*3+1]); if (wy > sy) up++; }
+  return up / (e - s);
+}
+function explain(v, k) {
+  if (!avail(v)) return {ok:true, text:"E4는 이 영상으로 학습했기 때문에 평가하지 않습니다. 위에서 E0 또는 E3를 고르세요."};
+  const pred = C[argmax(v.probs[model][k])], {asym, minK} = asymWin(v, k);
+  if (pred === v.cls) return {ok:true, text:`맞힌 창입니다. 좌우 무릎 각도 차 ${asym}° (정면 기준 스쿼트 약 3°, 런지 약 27~34°).`};
+  let t = [];
+  if (v.cls === "squat" && pred === "lunge") {
+    if (minK > 140) t.push(`이 창에서는 무릎을 거의 굽히지 않았습니다 (가장 굽혔을 때 ${minK}°). 스쿼트 사이에 서 있는 순간이라, 자세만으로는 스쿼트와 런지를 가를 단서가 거의 없습니다. 런지 영상에도 발을 모으고 서는 순간이 많아서 모델이 런지 쪽으로 기웁니다.`);
+    if (asym > 6) t.push(`좌우 무릎 각도 차가 ${asym}°입니다. 정면 스쿼트는 약 3°라, 이 값이 클수록 런지(비대칭)처럼 보입니다.`);
+    else if (minK <= 140) t.push(`좌우 무릎 각도 차는 ${asym}°로 스쿼트답게 대칭인데도 틀렸습니다. 이 사람의 앉는 깊이·자세가 학습한 사람들과 달랐을 가능성이 있습니다.`);
+    if (v.view !== "정면") t.push("45°에서는 두 다리가 깊이 방향으로 겹쳐 뒤쪽 무릎 위치를 MediaPipe가 추정합니다.");
+  } else if (v.cls === "lunge" && pred === "squat") {
+    t.push(`좌우 무릎 각도 차가 ${asym}°로 작습니다. 런지의 앞뒤 비대칭이 키포인트에 잘 안 나타났습니다.`);
+    if (v.view === "정면") t.push("정면에서는 내딛는 발이 카메라 쪽(깊이)으로 나와서 화면상 두 다리 차이가 작아집니다.");
+  } else if (v.cls === "jumping_jack") {
+    const a = armUp(v, k);
+    t.push(`좌우 무릎 각도 차가 ${asym}°입니다 (다른 점핑잭 영상은 대부분 2~11°). 착지 때 한쪽 무릎을 더 굽히면 런지처럼 보입니다.`);
+    t.push(`이 창에서 손목이 어깨보다 위에 있던 프레임은 ${Math.round(a*100)}%입니다.`);
+  } else t.push(`좌우 무릎 각도 차 ${asym}°, 가장 굽혔을 때 ${minK}°.`);
+  return {ok:false, text:t.join(" ")};
+}
+
+/* ---------- render: lists ---------- */
+function renderModels() {
+  document.getElementById("models").innerHTML = MODELS.map(m => {
+    const t = V.filter(v => v.group === "test"); let n = 0, ok = 0;
+    t.forEach(v => v.probs[m.k].forEach(p => { n++; if (C[argmax(p)] === v.cls) ok++; }));
+    return `<button data-m="${m.k}" aria-pressed="${m.k===model}"><b>${esc(m.t)}</b><span>${esc(m.s)} · 테스트 ${(ok/n*100).toFixed(1)}%</span></button>`;
+  }).join("");
+}
+function renderList() {
+  const g = (grp, title) => `<div class="grp">${title}</div>` + V.map((v,i)=>[v,i]).filter(([v])=>v.group===grp).map(([v,i]) => {
+    const w = wrongs(v).length;
+    const b = !avail(v) ? `<span class="badge ok">학습에 사용</span>` : w ? `<span class="badge bad">오답 ${w}</span>` : `<span class="badge ok">모두 정답</span>`;
+    return `<button class="vid" data-v="${i}" aria-current="${i===vi}"><span class="n">${esc(pretty(v))}<small>${esc(v.person)}</small></span>${b}</button>`;
+  }).join("");
+  document.getElementById("list").innerHTML = g("test","테스트 · 친구 (학습에 없음)") + g("extra","추가 영상 · 새 인물 P2 · P3");
+}
+function renderTimeline() {
+  const v = V[vi], col = COL(), key = avail(v) ? model : "E3", ps = v.probs[key], k0 = win(v, frame);
+  document.getElementById("tl").innerHTML = ps.map((p,k) => { const c = C[argmax(p)];
+    return `<button data-k="${k}" class="${c!==v.cls?"bad":""} ${k===k0?"cur":""}" style="background:${col[c]}" aria-label="창 ${k}: ${NAME[c]}"></button>`; }).join("");
+  document.getElementById("legend").innerHTML = C.map(c=>`<span><i style="background:${col[c]}"></i>${NAME[c]} 예측</span>`).join("") + `<span><i style="box-shadow:inset 0 0 0 2px ${css("--bad")}"></i>오답 창</span>`;
+}
+function renderErrs() {
+  const items = [];
+  V.forEach((v,i) => wrongs(v).forEach(([k,c]) => items.push({i,k,c,v})));
+  document.getElementById("errh").textContent = `오답 모아 보기 · ${model} (${items.length}개 창)`;
+  document.getElementById("errs").innerHTML = items.length ? items.map(({i,k,c,v}) =>
+    `<button class="err" data-v="${i}" data-k="${k}"><b>${esc(pretty(v))} · ${esc(v.person)}</b><span>창 ${k} · ${(k*D.stride/30).toFixed(1)}초</span><em>정답 ${NAME[v.cls]} → 예측 <b style="color:var(--bad)">${NAME[c]}</b> (${Math.round(v.probs[model][k][C.indexOf(c)]*100)}%)</em></button>`).join("")
+    : `<p>이 모델은 평가한 영상에서 틀린 창이 없습니다.</p>`;
+}
+function renderCM() {
+  const m = C.map(()=>C.map(()=>[])); let n = 0;
+  V.forEach((v,i) => { if (v.group !== "test" || !avail(v)) return; v.probs[model].forEach((p,k) => { m[C.indexOf(v.cls)][argmax(p)].push([i,k]); n++; }); });
+  const max = Math.max(...m.flat().map(x=>x.length));
+  document.getElementById("cmsub").textContent = `· ${model} · 친구 테스트 ${n}개 창`;
+  document.getElementById("cm").innerHTML = `<tr><th>정답 ＼ 예측</th>${C.map(c=>`<th>${NAME[c]}</th>`).join("")}</tr>` +
+    C.map((r,a) => `<tr><th>${NAME[r]}</th>${C.map((c,b) => { const x = m[a][b], al = x.length/max;
+      return `<td><button class="${a!==b&&x.length?"off":""}" data-cell="${a},${b}" style="background:color-mix(in srgb, var(--pr) ${Math.round(al*85)}%, var(--soft));color:${al>.5?"#fff":"var(--ink)"}">${x.length}</button></td>`; }).join("")}</tr>`).join("");
+  window.__cm = m;
+}
+
+/* ---------- render: frame ---------- */
+const cv = document.getElementById("cv"), kc = document.getElementById("knee");
+function size(c) { const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== w*r) { c.width = w*r; c.height = h*r; } const x = c.getContext("2d"); x.setTransform(r,0,0,r,0,0); return [x,w,h]; }
+function drawSkel() {
+  const v = V[vi], [x,w,h] = size(cv), p = v.kp[frame], k = win(v, frame);
+  x.clearRect(0,0,w,h);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), s = Math.min(w, h) / 2.3;
+  const P = j => { const X = p[j*3]/100, Y = p[j*3+1]/100, Z = p[j*3+2]/100; return [w/2 + (X*cy - Z*sy)*s, h*0.52 - Y*s, X*sy + Z*cy]; };
+  // floor
+  x.strokeStyle = css("--line"); x.lineWidth = 1;
+  for (let g = -1; g <= 1; g += .25) { const a = [g,-0.95,-1], b = [g,-0.95,1]; [[a,b],[[-1,-0.95,g],[1,-0.95,g]]].forEach(([u,q]) => { x.beginPath(); x.moveTo(w/2+(u[0]*cy-u[2]*sy)*s, h*.52-u[1]*s+ (u[0]*sy+u[2]*cy)*s*.25); x.lineTo(w/2+(q[0]*cy-q[2]*sy)*s, h*.52-q[1]*s+(q[0]*sy+q[2]*cy)*s*.25); x.stroke(); }); }
+  const pred = avail(v) ? C[argmax(v.probs[model][k])] : null, bad = pred && pred !== v.cls;
+  const L = new Set([11,13,15,23,25,27,29,31].map(idx));
+  x.lineCap = "round";
+  EDGES.forEach(([a,b]) => { const A = P(a), B = P(b); x.strokeStyle = L.has(a)&&L.has(b) ? css("--pr") : css("--jj"); x.lineWidth = 5; x.beginPath(); x.moveTo(A[0],A[1]); x.lineTo(B[0],B[1]); x.stroke(); });
+  const N = P(idx(0)); x.fillStyle = css("--ink"); x.beginPath(); x.arc(N[0], N[1], 9, 0, 7); x.fill();
+  for (let j = 1; j < J.length; j++) { const q = P(j); x.fillStyle = css("--bg"); x.beginPath(); x.arc(q[0], q[1], 3.5, 0, 7); x.fill(); }
+  if (bad) { x.strokeStyle = css("--bad"); x.lineWidth = 6; x.strokeRect(3,3,w-6,h-6); }
+  // overlay text
+  const col = COL();
+  document.getElementById("plab").textContent = pred ? NAME[pred] : NAME[v.cls];
+  document.getElementById("plab").style.color = pred ? col[pred] : css("--mute");
+  document.getElementById("psub").textContent = pred ? `${model} 예측 · 정답 ${NAME[v.cls]} · 창 ${k}` : `정답 ${NAME[v.cls]} · ${model}는 이 영상으로 학습함`;
+  document.getElementById("ptag").innerHTML = pred ? (bad ? `<span class="tagbad">오답</span>` : `<span class="tagok">정답</span>`) : "";
+  document.getElementById("seek").value = frame;
+  document.getElementById("time").textContent = `${(frame/30).toFixed(1)} / ${(v.n/30).toFixed(1)}초`;
+}
+function drawKnee() {
+  const v = V[vi], [x,w,h] = size(kc), k = win(v, frame), pad = 28;
+  x.clearRect(0,0,w,h);
+  const X = f => pad + (w - pad - 6) * f / (v.n - 1), Y = a => 8 + (h - 24) * (180 - a) / 120;
+  x.fillStyle = css("--soft"); x.fillRect(X(k*D.stride), 0, X(Math.min(k*D.stride+D.seq, v.n-1)) - X(k*D.stride), h - 14);
+  const pr = avail(v) ? v.probs[model] : null;
+  if (pr) pr.forEach((p,j) => { if (C[argmax(p)] !== v.cls) { x.fillStyle = css("--bad"); x.globalAlpha = .18; x.fillRect(X(j*D.stride), 0, X(Math.min(j*D.stride+D.seq, v.n-1)) - X(j*D.stride), h-14); x.globalAlpha = 1; } });
+  x.fillStyle = css("--mute"); x.font = "11px system-ui";
+  [180,150,120,90,60].forEach(a => { x.fillText(a+"°", 0, Y(a)+4); });
+  x.setLineDash([4,4]); x.strokeStyle = css("--mute"); x.beginPath(); x.moveTo(pad, Y(90)); x.lineTo(w, Y(90)); x.stroke(); x.setLineDash([]);
+  [[0,css("--pr")],[1,css("--jj")]].forEach(([s,c]) => { x.strokeStyle = c; x.lineWidth = 1.6; x.beginPath(); v.knee[s].forEach((a,f) => f ? x.lineTo(X(f), Y(a)) : x.moveTo(X(f), Y(a))); x.stroke(); });
+  x.strokeStyle = css("--ink"); x.lineWidth = 1.5; x.beginPath(); x.moveTo(X(frame), 0); x.lineTo(X(frame), h-14); x.stroke();
+  x.fillStyle = css("--mute"); x.fillText("시간 →", w - 50, h - 2);
+}
+function renderSide() {
+  const v = V[vi], k = win(v, frame), col = COL(), key = avail(v) ? model : "E3", p = v.probs[key][k], {asym, minK} = asymWin(v, k);
+  document.getElementById("bars").innerHTML = C.map((c,i) => `<div class="bar"><span>${NAME[c]}</span><span class="tr"><div style="width:${p[i]*100}%;background:${col[c]}"></div></span><span class="v">${Math.round(p[i]*100)}%</span></div>`).join("") + (avail(v) ? "" : `<small>E4 대신 E3 확률을 표시합니다.</small>`);
+  document.getElementById("facts").innerHTML = [["영상", `${pretty(v)} · ${v.person}`], ["창", `${k} (프레임 ${k*D.stride}~${Math.min(k*D.stride+D.seq, v.n)-1})`], ["좌우 무릎 각도 차 (중앙값)", `${asym}°`], ["가장 굽혔을 때 무릎", `${minK}°`]].map(([a,b]) => `<li><span class="mute">${a}</span><b>${esc(b)}</b></li>`).join("");
+  const e = explain(v, k), w = document.getElementById("why");
+  w.className = "why" + (e.ok ? " okw" : ""); w.textContent = e.text;
+}
+let lastK = -1;
+function refresh(full) {
+  drawSkel(); const k = win(V[vi], frame);
+  if (full || k !== lastK) { renderTimeline(); renderSide(); lastK = k; }
+  drawKnee();
+}
+function setVideo(i, k) {
+  vi = i; playing = false; document.getElementById("play").textContent = "▶";
+  frame = k == null ? 0 : Math.min(k * D.stride + 7, V[i].n - 1);
+  document.getElementById("seek").max = V[i].n - 1;
+  renderList(); refresh(true);
+}
+function setModel(m) {
+  model = m; try { localStorage.setItem("har-view", JSON.stringify({model})); } catch (e) {}
+  renderModels(); renderList(); renderErrs(); renderCM(); refresh(true);
+}
+
+/* ---------- events ---------- */
+document.getElementById("models").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) setModel(b.dataset.m); });
+document.getElementById("list").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) setVideo(+b.dataset.v); });
+document.getElementById("errs").addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) { setVideo(+b.dataset.v, +b.dataset.k); cv.scrollIntoView({block:"center", behavior:"smooth"}); } });
+document.getElementById("cm").addEventListener("click", e => { const b = e.target.closest("[data-cell]"); if (!b) return; const [a,c] = b.dataset.cell.split(",").map(Number), x = window.__cm[a][c]; if (x.length) { setVideo(x[0][0], x[0][1]); cv.scrollIntoView({block:"center", behavior:"smooth"}); } });
+document.getElementById("tl").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) { frame = Math.min(+b.dataset.k * D.stride + 7, V[vi].n - 1); refresh(true); } });
+document.getElementById("seek").addEventListener("input", e => { frame = +e.target.value; refresh(); });
+document.getElementById("play").addEventListener("click", e => { playing = !playing; e.currentTarget.textContent = playing ? "❚❚" : "▶"; last = 0; if (playing) requestAnimationFrame(tick); });
+const jump = d => { const v = V[vi], k = Math.max(0, Math.min(win(v, frame) + d, v.probs[Object.keys(v.probs)[0]].length - 1)); frame = Math.min(k * D.stride + 7, v.n - 1); refresh(true); };
+document.getElementById("prevw").addEventListener("click", () => jump(-1));
+document.getElementById("nextw").addEventListener("click", () => jump(1));
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; if (e.key === "ArrowRight") jump(1); if (e.key === "ArrowLeft") jump(-1); if (e.key === " ") { e.preventDefault(); document.getElementById("play").click(); } });
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = e.clientX; cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; });
+cv.addEventListener("pointermove", e => { if (drag == null) return; yaw += (e.clientX - drag) * 0.01; drag = e.clientX; drawSkel(); });
+cv.addEventListener("pointerup", () => { drag = null; cv.style.cursor = "grab"; });
+function tick(t) { if (!playing) return; if (!last) last = t; const n = Math.floor((t - last) / (1000/30)); if (n > 0) { last += n * 1000/30; frame += n; if (frame >= V[vi].n) frame = 0; refresh(); } requestAnimationFrame(tick); }
+const ro = new ResizeObserver(() => refresh(true)); ro.observe(cv); ro.observe(kc);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => refresh(true));
+new MutationObserver(() => refresh(true)).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+
+// 시작: 최종 모델의 첫 오답 창
+setModel(model);
+const first = V.findIndex(v => wrongs(v).length);
+setVideo(first < 0 ? 0 : first, first < 0 ? null : wrongs(V[first])[0][0]);
+}
+</script>
+</body>
+</html>

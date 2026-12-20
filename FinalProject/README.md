@@ -39,6 +39,7 @@ pip install -r requirements.txt
 | 6 | `python scripts/p10_new_sessions.py` | 추가 영상으로 E0·E3 재테스트, 사람 하나 빼고 검증 |
 | 7 | `python scripts/p11_train_final.py` | **최종 모델 학습** → `checkpoints/final_cnn.pth` + 테스트 결과 |
 | 8 | `python scripts/p13_figures.py` | 보고서 그림 → `results/figures/` |
+| 9 | `python scripts/p16_export_viewer.py` | 결과 탐색 웹페이지 데이터 → `viewer/data.js` |
 
 교수님 베이스라인 흐름(`p2_create_dataset.py` → `p3_train_mlp.py` → `p5_evaluate.py`)도 그대로 들어 있습니다.
 
@@ -54,6 +55,16 @@ python scripts/p14_demo_video.py          # → demo/demo.mp4
 ```
 
 데모 영상에는 예측 클래스, 정답/오답, 세 클래스 확률, 30프레임 창별 예측 타임라인이 표시됩니다.
+
+### 결과 탐색 웹페이지 (`viewer/`)
+
+데모 영상을 처음부터 보지 않아도 되도록, 같은 결과를 눌러 가며 보는 페이지입니다. 영상 대신 3D 키포인트 뼈대만 씁니다.
+
+- 온라인: https://yoonu-0v0.github.io/ai_ml/FinalProject/viewer/
+- 로컬: `viewer/index.html`을 브라우저로 열기 (인터넷 없이도 동작, 글꼴만 기본 글꼴로 바뀜)
+- 데이터 다시 만들기: `python scripts/p16_export_viewer.py` → `viewer/data.js`
+
+모델(E0 · E3 · E4)을 바꿔 가며 같은 영상을 비교하고, 오답 목록이나 혼동 행렬 칸을 누르면 그 창으로 이동합니다. 창마다 세 클래스 확률, 좌우 무릎 각도, 키포인트로 계산한 오답 이유가 나옵니다.
 
 ## 4. 결과 요약
 
@@ -71,4 +82,5 @@ python scripts/p14_demo_video.py          # → demo/demo.mp4
 
 - 가장 많이 헷갈린 쌍: 스쿼트 → 런지 (8 → 5 → 1창). 45°에서 다리가 깊이 방향으로 겹쳐 무릎 키포인트가 흐려지는 것이 주원인.
 - 프레임 순서를 섞어도 정확도가 거의 같음 (CNN 97.2 → 97.6%): 모델은 시간 순서보다 프레임별 자세로 판단.
+- 친구 테스트에서 틀린 스쿼트 창은 모두 무릎을 140° 아래로 굽히지 않은 '서 있는 창' (E0 8개, E3 6개, E4 1개).
 - 남은 병목은 학습 인물 수 (처음 보는 사람 P3 69.8%).
