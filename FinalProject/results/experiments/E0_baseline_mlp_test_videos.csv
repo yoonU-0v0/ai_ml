@@ -1,0 +1,7 @@
+video,true,predicted,p_jumping_jack,p_lunge,p_squat
+jumpingjack_test_01_front,jumping_jack,jumping_jack,1.000,0.000,0.000
+jumpingjack_test_02_45,jumping_jack,jumping_jack,0.961,0.002,0.037
+lunge_test_01_front,lunge,lunge,0.001,0.996,0.003
+lunge_test_02_45,lunge,lunge,0.000,0.981,0.019
+squat_test_01_front,squat,squat,0.002,0.182,0.816
+squat_test_02_45,squat,squat,0.001,0.073,0.926

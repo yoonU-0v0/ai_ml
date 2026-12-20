@@ -1,0 +1,2 @@
+MLP: orig 95.8% ± 0.0% | shuffle 95.6% ± 0.2% | reverse 96.3% ± 0.0%
+CNN: orig 97.2% ± 1.3% | shuffle 97.6% ± 1.3% | reverse 97.2% ± 1.3%

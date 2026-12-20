@@ -1,0 +1,14 @@
+# Python 3.10 또는 3.11 (mediapipe 0.10.21이 지원하는 버전)
+# 설치: pip install -r requirements.txt
+mediapipe==0.10.21
+opencv-python==4.11.0.86
+protobuf==4.25.3
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+torch
+pillow
+tqdm==4.67.1
+pytubefix==10.2.1

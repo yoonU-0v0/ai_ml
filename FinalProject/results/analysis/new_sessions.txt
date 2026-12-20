@@ -1,0 +1,31 @@
+E0 MLP: 9 -> new 9     window acc 83.8% ± 2.2%   cm [[55, 4, 6], [0, 88, 25], [0, 11, 93]]
+      jumpingjack_04_front_P2      jumpi 1.00  lunge 0.00  squat 0.00
+      jumpingjack_05_left45_P2     jumpi 0.76  lunge 0.00  squat 0.24
+      lunge_04_front_P2            jumpi 0.00  lunge 0.32  squat 0.68
+      lunge_05_left45_P2           jumpi 0.00  lunge 0.95  squat 0.05
+      squat_04_front_P2            jumpi 0.00  lunge 0.00  squat 1.00
+      squat_05_left45_P2           jumpi 0.00  lunge 0.00  squat 1.00
+      jumpingjack_06_right45_P3    jumpi 0.81  lunge 0.19  squat 0.00
+      lunge_06_right45_P3          jumpi 0.00  lunge 1.00  squat 0.00
+      squat_06_right45_P3          jumpi 0.00  lunge 0.29  squat 0.71
+E3 CNN: 9 -> new 9     window acc 88.7% ± 3.2%   cm [[54, 7, 4], [0, 104, 9], [0, 11, 93]]
+      jumpingjack_04_front_P2      jumpi 1.00  lunge 0.00  squat 0.00
+      jumpingjack_05_left45_P2     jumpi 0.82  lunge 0.00  squat 0.18
+      lunge_04_front_P2            jumpi 0.00  lunge 0.78  squat 0.22
+      lunge_05_left45_P2           jumpi 0.00  lunge 0.95  squat 0.05
+      squat_04_front_P2            jumpi 0.00  lunge 0.00  squat 1.00
+      squat_05_left45_P2           jumpi 0.00  lunge 0.00  squat 1.00
+      jumpingjack_06_right45_P3    jumpi 0.68  lunge 0.32  squat 0.00
+      lunge_06_right45_P3          jumpi 0.00  lunge 1.00  squat 0.00
+      squat_06_right45_P3          jumpi 0.00  lunge 0.31  squat 0.69
+CNN: 9+P3 -> P2        window acc 82.2% ± 2.3%   cm [[38, 0, 5], [0, 38, 26], [0, 0, 67]]
+      jumpingjack_04_front_P2      jumpi 1.00  lunge 0.00  squat 0.00
+      jumpingjack_05_left45_P2     jumpi 0.79  lunge 0.00  squat 0.21
+      lunge_04_front_P2            jumpi 0.00  lunge 0.31  squat 0.69
+      lunge_05_left45_P2           jumpi 0.00  lunge 0.92  squat 0.08
+      squat_04_front_P2            jumpi 0.00  lunge 0.00  squat 1.00
+      squat_05_left45_P2           jumpi 0.00  lunge 0.00  squat 1.00
+CNN: 9+P2 -> P3        window acc 69.8% ± 4.5%   cm [[2, 20, 0], [0, 48, 1], [0, 12, 25]]
+      jumpingjack_06_right45_P3    jumpi 0.11  lunge 0.89  squat 0.00
+      lunge_06_right45_P3          jumpi 0.00  lunge 0.97  squat 0.03
+      squat_06_right45_P3          jumpi 0.00  lunge 0.31  squat 0.69
